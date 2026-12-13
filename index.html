@@ -6,15 +6,16 @@
    Estrutura da página (o conteúdo é preenchido pelo JavaScript a partir de
    js/data.js; aqui fica só o "esqueleto" semântico):
 
-     header  → navegação fixa
+     canvas#space → universo animado de fundo (js/space.js)
+     header       → navegação fixa
      main
-       #inicio      → apresentação (hero)
+       #inicio      → apresentação (hero) com foto e órbitas
        #sobre       → sobre mim + números
        #skills      → tecnologias
        #projetos    → projetos com filtro
        #experiencia → linha do tempo
        #contato     → formulário e contatos
-     footer  → redes sociais e créditos
+     footer       → redes sociais e planeta no horizonte
   =============================================================================
 -->
 <html lang="pt-BR">
@@ -25,7 +26,7 @@
   <title>Carlos Victor | Desenvolvedor Web Full-Stack</title>
   <meta name="description" content="Portfólio de Carlos Victor Albino Gaspar, desenvolvedor web full-stack (Python/Flask, JavaScript/TypeScript e Flutter) em Praia Grande, SP." />
   <meta name="author" content="Carlos Victor Albino Gaspar" />
-  <meta name="theme-color" content="#0a0b10" />
+  <meta name="theme-color" content="#03040b" />
 
   <!-- ===== Open Graph: prévia bonita ao compartilhar o link (WhatsApp, LinkedIn) ===== -->
   <meta property="og:type" content="website" />
@@ -52,6 +53,7 @@
   <script src="js/data.js" defer></script>
   <script src="js/utils.js" defer></script>
   <script src="js/icons.js" defer></script>
+  <script src="js/space.js" defer></script>
   <script src="js/render.js" defer></script>
   <script src="js/effects.js" defer></script>
   <script src="js/main.js" defer></script>
@@ -61,8 +63,10 @@
   <!-- Link escondido que aparece ao apertar TAB: acessibilidade para teclado -->
   <a href="#sobre" class="skip-link">Pular para o conteúdo</a>
 
-  <!-- Brilho decorativo do fundo -->
-  <div class="bg-glow" aria-hidden="true"></div>
+  <!-- ===== Camadas de efeito (decorativas, ignoradas por leitores de tela) ===== -->
+  <canvas id="space" class="space-canvas" aria-hidden="true"></canvas>  <!-- universo animado -->
+  <div id="cursorGlow" class="cursor-glow" aria-hidden="true"></div>    <!-- brilho que segue o mouse -->
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div> <!-- barra de leitura -->
 
   <!-- =====================================================================
        NAVEGAÇÃO
@@ -90,29 +94,42 @@
 
   <main>
     <!-- =====================================================================
-         HERO: primeira coisa que o visitante vê
+         HERO: primeira coisa que o visitante vê.
+         `.intro` + `--i` = entrada em sequência logo após o salto do warp.
          ===================================================================== -->
     <section class="hero" id="inicio">
       <div class="hero-content">
-        <p class="hero-hello mono">Olá, eu sou</p>
-        <h1 class="hero-name" data-bind="nomeCompleto"></h1>
+        <p class="badge intro" style="--i:0"><span class="badge-dot" aria-hidden="true"></span> Disponível para estágio e júnior</p>
+        <p class="hero-hello mono intro" style="--i:1">Olá, eu sou</p>
+
+        <!-- data-scramble: o nome "decodifica" ao aparecer (effects.js → initScramble) -->
+        <h1 class="hero-name intro" style="--i:2" data-bind="nomeCompleto" data-scramble="hero"></h1>
 
         <!-- Texto que se "digita" sozinho (effects.js → initTypingEffect) -->
-        <p class="hero-role" aria-live="polite"><span id="typed"></span><span class="cursor" aria-hidden="true">|</span></p>
+        <p class="hero-role intro" style="--i:3" aria-live="polite"><span id="typed"></span><span class="cursor" aria-hidden="true">|</span></p>
 
-        <p class="hero-summary" data-bind="resumo"></p>
+        <p class="hero-summary intro" style="--i:4" data-bind="resumo"></p>
 
-        <div class="hero-actions">
-          <a href="#projetos" class="btn">Ver projetos</a>
-          <a href="#" class="btn btn-outline" id="cvLink" target="_blank" rel="noopener">Baixar CV</a>
+        <div class="hero-actions intro" style="--i:5">
+          <!-- data-magnetic: o botão é "puxado" pelo cursor (effects.js → initMagnetic) -->
+          <a href="#projetos" class="btn" data-magnetic>Explorar projetos</a>
+          <a href="#" class="btn btn-outline" id="cvLink" target="_blank" rel="noopener" data-magnetic>Baixar CV</a>
         </div>
 
-        <div class="socials" data-socials></div>
+        <div class="socials intro" style="--i:6" data-socials></div>
       </div>
 
-      <div class="hero-visual">
-        <!-- Foto de perfil (render.js → renderAvatar) -->
-        <div class="avatar" id="avatar"></div>
+      <div class="hero-visual intro" style="--i:2">
+        <!--
+          Foto com sistema de órbitas em 3D. As órbitas são desenhadas duas vezes
+          (render.js → renderOrbits): uma atrás da foto e outra na frente, cortada
+          na metade, para os planetas parecerem passar por trás e pela frente.
+        -->
+        <div class="avatar-wrap">
+          <div class="orbits orbits-back" data-orbits aria-hidden="true"></div>
+          <div class="avatar" id="avatar"></div>
+          <div class="orbits orbits-front" data-orbits aria-hidden="true"></div>
+        </div>
 
         <!-- Cartão decorativo imitando código -->
         <div class="code-card mono" aria-hidden="true">
@@ -124,14 +141,14 @@
         </div>
       </div>
 
-      <a href="#sobre" class="scroll-down" aria-label="Rolar para baixo"><span></span></a>
+      <a href="#sobre" class="scroll-down intro" style="--i:7" aria-label="Rolar para baixo"><span></span></a>
     </section>
 
     <!-- =====================================================================
          SOBRE MIM
          ===================================================================== -->
     <section class="section" id="sobre">
-      <h2 class="section-title reveal"><span class="mono">01.</span> Sobre mim</h2>
+      <h2 class="section-title reveal"><span class="mono">01.</span> <span data-scramble>Sobre mim</span></h2>
       <div class="about reveal">
         <div class="about-text" id="aboutText"></div>
         <div class="stats" id="stats"></div>
@@ -142,7 +159,7 @@
          SKILLS
          ===================================================================== -->
     <section class="section" id="skills">
-      <h2 class="section-title reveal"><span class="mono">02.</span> Skills</h2>
+      <h2 class="section-title reveal"><span class="mono">02.</span> <span data-scramble>Skills</span></h2>
       <div class="skills-grid" id="skillsGrid"></div>
     </section>
 
@@ -150,7 +167,7 @@
          PROJETOS (filtros gerados a partir das tags de cada projeto)
          ===================================================================== -->
     <section class="section" id="projetos">
-      <h2 class="section-title reveal"><span class="mono">03.</span> Projetos</h2>
+      <h2 class="section-title reveal"><span class="mono">03.</span> <span data-scramble>Projetos</span></h2>
       <div class="filters reveal" id="filters" role="toolbar" aria-label="Filtrar projetos por tecnologia"></div>
       <div class="projects-grid" id="projectsGrid"></div>
     </section>
@@ -159,7 +176,7 @@
          EXPERIÊNCIA E FORMAÇÃO
          ===================================================================== -->
     <section class="section" id="experiencia">
-      <h2 class="section-title reveal"><span class="mono">04.</span> Experiência</h2>
+      <h2 class="section-title reveal"><span class="mono">04.</span> <span data-scramble>Experiência</span></h2>
       <ol class="timeline" id="timeline"></ol>
     </section>
 
@@ -167,7 +184,7 @@
          CONTATO
          ===================================================================== -->
     <section class="section contact" id="contato">
-      <h2 class="section-title center reveal"><span class="mono">05.</span> Vamos conversar?</h2>
+      <h2 class="section-title center reveal"><span class="mono">05.</span> <span data-scramble>Vamos conversar?</span></h2>
       <p class="contact-text reveal">
         Estou em busca de uma vaga de estágio ou júnior e aberto a novos projetos.
         Manda uma mensagem que eu respondo o mais rápido possível!
@@ -186,7 +203,7 @@
         <label class="sr-only" for="fMsg">Sua mensagem</label>
         <textarea id="fMsg" name="mensagem" rows="5" placeholder="Sua mensagem" required></textarea>
 
-        <button type="submit" class="btn">Enviar mensagem</button>
+        <button type="submit" class="btn" data-magnetic>Enviar mensagem 🚀</button>
       </form>
 
       <p class="contact-alt reveal">
@@ -197,11 +214,12 @@
   </main>
 
   <!-- =====================================================================
-       RODAPÉ
+       RODAPÉ (o planeta no horizonte é desenhado no CSS: .footer::before)
        ===================================================================== -->
   <footer class="footer">
     <div class="socials" data-socials></div>
     <p class="mono">Feito com ☕ por <span data-bind="nome"></span> · <span id="year"></span></p>
+    <p class="easter-egg mono">psst… clique em qualquer lugar do espaço ✦</p>
   </footer>
 
   <!-- Botão flutuante "voltar ao topo" -->

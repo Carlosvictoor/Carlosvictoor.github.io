@@ -53,5 +53,25 @@
   /** Retorna true se o usuário pediu ao sistema operacional para reduzir animações. */
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  App.utils = { qs, qsa, escapeHTML, externalLink, prefersReducedMotion };
+  /**
+   * Retorna true em dispositivos com mouse (desktop).
+   * Efeitos de "hover" (tilt 3D, ímã, brilho do cursor) não fazem sentido no toque.
+   */
+  const canHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  /**
+   * Debounce: só executa `fn` depois que as chamadas param por `wait` ms.
+   * Usado no resize da janela, que dispara dezenas de vezes por segundo.
+   * @param {Function} fn
+   * @param {number} wait
+   */
+  const debounce = (fn, wait) => {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), wait);
+    };
+  };
+
+  App.utils = { qs, qsa, escapeHTML, externalLink, prefersReducedMotion, canHover, debounce };
 })(window.App);

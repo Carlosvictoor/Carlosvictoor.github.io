@@ -1,22 +1,26 @@
 /* =============================================================================
-   style.css — ESTILOS DO PORTFÓLIO
+   style.css — ESTILOS DO PORTFÓLIO (tema espacial)
    =============================================================================
+   O céu animado é desenhado em <canvas> pelo js/space.js; este arquivo cuida
+   de tudo que fica por cima dele.
+
    SUMÁRIO
      1. Design tokens (variáveis)
      2. Reset e base
-     3. Utilitários e acessibilidade
-     4. Componentes (botões, tags, redes sociais)
-     5. Navegação
-     6. Hero
-     7. Seções: estrutura comum
-     8. Sobre
-     9. Skills
-    10. Projetos
-    11. Experiência (timeline)
-    12. Contato
-    13. Rodapé e botão "topo"
-    14. Animações
-    15. Responsivo
+     3. Utilitários, acessibilidade e entrada ao rolar (.reveal)
+     4. Camadas de efeito (canvas, brilho do cursor, barra de progresso)
+     5. Componentes (botões, tags, redes sociais, cards com tilt 3D)
+     6. Navegação
+     7. Hero (topo, foto e órbitas)
+     8. Seções: estrutura comum
+     9. Sobre
+    10. Skills
+    11. Projetos (capas-planeta)
+    12. Experiência (timeline)
+    13. Contato
+    14. Rodapé (planeta no horizonte) e botão "topo"
+    15. Animações (keyframes)
+    16. Responsivo e movimento reduzido
    ============================================================================= */
 
 
@@ -26,30 +30,47 @@
    é questão de trocar estes valores.
    ============================================================================= */
 :root {
-  /* Cores de fundo e superfície */
-  --bg: #0a0b10;
-  --bg-2: #11131b;
-  --card: #151823;
-  --border: #23273a;
+  /* Espaço profundo */
+  --bg: #03040b;
+  --surface: rgba(14, 16, 38, 0.62);       /* cards translúcidos: o céu aparece atrás */
+  --surface-strong: rgba(18, 20, 48, 0.85);
+  --border: rgba(139, 92, 246, 0.18);
+  --border-strong: rgba(139, 92, 246, 0.55);
 
   /* Texto */
-  --text: #e6e8f0;
-  --muted: #8b90a7;
+  --text: #eceefb;
+  --muted: #9298b8;
 
-  /* Cores de destaque */
-  --accent: #7c5cff;
-  --accent-2: #00d4ff;
-  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
+  /* Cores das nebulosas */
+  --violet: #8b5cf6;
+  --cyan: #38bdf8;
+  --pink: #ec4899;
+  --violet-soft: #c4b5fd;
+  --cyan-soft: #7dd3fc;
+  --pink-soft: #f9a8d4;
+  --grad: linear-gradient(135deg, var(--violet), var(--cyan));
+  --glow: 0 20px 60px -25px rgba(139, 92, 246, 0.7);
 
   /* Tipografia */
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 
   /* Medidas */
-  --radius: 14px;
+  --radius: 16px;
   --max: 1100px;        /* largura máxima do conteúdo */
   --gutter: 6vw;        /* margem lateral das seções */
   --nav-height: 80px;   /* compensação ao pular para uma âncora */
+
+  /* Curva de animação "elástica suave" usada nas entradas */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Variável animável do ângulo da borda giratória da foto.
+   @property ensina o navegador que é um ângulo (senão não daria para animar). */
+@property --angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }
 
 
@@ -65,43 +86,35 @@
 }
 
 html {
+  background: var(--bg);
   scroll-behavior: smooth;                  /* rolagem suave nos links do menu */
   scroll-padding-top: var(--nav-height);    /* não esconde o título sob a navbar */
 }
 
+/* Sem `background` no body de propósito: a cor de fundo fica só no <html>.
+   Se o body tivesse fundo, ele seria pintado POR CIMA do canvas (z-index
+   negativo) e o universo ficaria invisível. */
 body {
   font-family: var(--font-sans);
-  background: var(--bg);
   color: var(--text);
   line-height: 1.6;
-  overflow-x: hidden; /* evita barra horizontal causada pelas animações */
+  overflow-x: hidden; /* órbitas e animações não criam barra horizontal */
 }
 
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; display: block; }
 
 /* Cor do texto selecionado */
-::selection { background: var(--accent); color: #fff; }
+::selection { background: var(--violet); color: #fff; }
 
 /* Barra de rolagem personalizada (Chrome/Edge) */
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
-
-/* Brilho radial fixo atrás de toda a página */
-.bg-glow {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(600px circle at 15% 10%, rgba(124, 92, 255, 0.15), transparent 60%),
-    radial-gradient(500px circle at 85% 30%, rgba(0, 212, 255, 0.10), transparent 60%);
-}
+::-webkit-scrollbar-thumb { background: linear-gradient(var(--violet), var(--cyan)); border-radius: 8px; }
 
 
 /* =============================================================================
-   3. UTILITÁRIOS E ACESSIBILIDADE
+   3. UTILITÁRIOS, ACESSIBILIDADE E ENTRADA AO ROLAR
    ============================================================================= */
 .mono { font-family: var(--font-mono); }
 
@@ -120,61 +133,126 @@ img { max-width: 100%; display: block; }
   position: absolute;
   top: -100px;
   left: 16px;
-  z-index: 200;
+  z-index: 300;
   padding: 10px 16px;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--violet);
   color: #fff;
 }
 .skip-link:focus { top: 16px; }
 
 /* Contorno visível só para quem navega pelo teclado */
 :focus-visible {
-  outline: 2px solid var(--accent-2);
+  outline: 2px solid var(--cyan);
   outline-offset: 3px;
 }
 
 /* Texto com preenchimento em gradiente (reutilizado em vários lugares) */
 .hero-role,
 .stat strong,
-.avatar-inner span {
+.avatar-inner span,
+.section-title .mono {
   background: var(--grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
+/* Elementos .reveal começam invisíveis e entram ao aparecer na tela
+   (effects.js → initRevealOnScroll). Usa a propriedade `translate`, e não
+   `transform`, para não brigar com o tilt 3D dos cards. */
+.reveal {
+  opacity: 0;
+  translate: 0 30px;
+  transition: opacity 0.7s ease, translate 0.7s ease;
+}
+.reveal.visible { opacity: 1; translate: none; }
+
+/* Entrada do topo em sequência, logo após o salto do warp.
+   Cada elemento define --i (0, 1, 2...) no HTML para entrar um após o outro. */
+.intro {
+  animation: rise 1s var(--ease-out) both;
+  animation-delay: calc(900ms + var(--i, 0) * 110ms);
+}
+
 
 /* =============================================================================
-   4. COMPONENTES
+   4. CAMADAS DE EFEITO
+   ============================================================================= */
+
+/* Universo animado (js/space.js), fixo atrás de tudo */
+.space-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Brilho que persegue o mouse (effects.js → initCursorGlow) */
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px; /* centraliza no ponteiro */
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.12), rgba(56, 189, 248, 0.05) 35%, transparent 65%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.cursor-glow.active { opacity: 1; }
+
+/* Barra de progresso de leitura no topo (scaleX de 0 a 1 via JS) */
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 200;
+  height: 2px;
+  background: linear-gradient(90deg, var(--violet), var(--cyan), var(--pink));
+  box-shadow: 0 0 12px var(--violet);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+
+/* =============================================================================
+   5. COMPONENTES
    ============================================================================= */
 
 /* ----- Botões ----- */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 12px 26px;
   border: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--grad);
   color: #fff;
   font: 600 0.95rem var(--font-sans);
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 0 0 0 rgba(139, 92, 246, 0);
+  /* `translate` é animado pelo efeito magnético (effects.js → initMagnetic) */
+  transition: transform 0.2s, box-shadow 0.3s, translate 0.35s var(--ease-out);
 }
 .btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 30px -10px var(--accent);
+  box-shadow: 0 10px 40px -8px var(--violet), 0 0 20px -4px var(--cyan);
 }
 
 /* Variante com contorno (botão secundário) */
 .btn-outline {
-  background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  background: rgba(139, 92, 246, 0.06);
   color: var(--text);
 }
-.btn-outline:hover { border-color: var(--accent); box-shadow: none; }
+.btn-outline:hover { border-color: var(--cyan); }
 
 /* Variante pequena (usada no menu) */
 .btn-sm { padding: 8px 18px; font-size: 0.85rem; }
@@ -183,11 +261,17 @@ img { max-width: 100%; display: block; }
 .tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag {
   padding: 5px 12px;
-  border: 1px solid rgba(124, 92, 255, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.25);
   border-radius: 6px;
-  background: rgba(124, 92, 255, 0.1);
-  color: #b7a6ff;
+  background: rgba(139, 92, 246, 0.1);
+  color: var(--violet-soft);
   font: 0.78rem var(--font-mono);
+  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
+}
+.tag:hover {
+  border-color: var(--cyan);
+  color: var(--cyan-soft);
+  box-shadow: 0 0 14px -2px rgba(56, 189, 248, 0.5);
 }
 
 /* ----- Ícones de redes sociais ----- */
@@ -195,23 +279,62 @@ img { max-width: 100%; display: block; }
 .socials a {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
+  background: var(--surface);
   color: var(--muted);
-  transition: 0.2s;
+  transition: 0.25s;
 }
 .socials a:hover {
-  color: var(--text);
-  border-color: var(--accent);
+  color: #fff;
+  border-color: var(--violet);
+  box-shadow: 0 0 20px -4px var(--violet);
   transform: translateY(-3px);
 }
 .socials svg { width: 20px; height: 20px; fill: currentColor; }
 
+/* ----- Superfície padrão dos cards ("vidro" sobre o espaço) -----
+   Sem backdrop-filter de propósito: o desfoque recalculado sobre um canvas
+   animado pesaria muito em computadores e celulares mais simples. */
+.stat,
+.skill-card,
+.project,
+.tl-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--surface-strong), var(--surface));
+}
+
+/* ----- Tilt 3D (effects.js → initTilt) -----
+   O JS atualiza --rx/--ry (inclinação) e --mx/--my (posição do brilho). */
+[data-tilt] {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  /* Inclui opacity/translate para manter a animação de entrada do .reveal */
+  transition: transform 0.25s ease-out, border-color 0.3s, box-shadow 0.3s, opacity 0.7s ease, translate 0.7s ease;
+}
+[data-tilt]:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--glow);
+}
+/* Reflexo de luz que segue o mouse dentro do card */
+[data-tilt]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(167, 139, 250, 0.16), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+[data-tilt]:hover::after { opacity: 1; }
+
 
 /* =============================================================================
-   5. NAVEGAÇÃO
+   6. NAVEGAÇÃO
    ============================================================================= */
 .nav {
   position: fixed;
@@ -223,18 +346,19 @@ img { max-width: 100%; display: block; }
   padding: 20px var(--gutter);
   border-bottom: 1px solid transparent;
   transition: background 0.3s, padding 0.3s, border-color 0.3s;
+  animation: drop 0.8s var(--ease-out) 0.8s both; /* desce após o warp */
 }
 
 /* Estado após rolar a página (classe adicionada pelo effects.js) */
 .nav.scrolled {
   padding: 14px var(--gutter);
   border-color: var(--border);
-  background: rgba(10, 11, 16, 0.8);
-  backdrop-filter: blur(12px); /* efeito "vidro fosco" */
+  background: rgba(3, 4, 11, 0.72);
+  backdrop-filter: blur(14px); /* "vidro fosco": aqui é um elemento só, então é leve */
 }
 
 .logo { font: 700 1.2rem var(--font-mono); }
-.logo-bracket { color: var(--accent); }
+.logo-bracket { color: var(--violet); }
 
 .nav-links {
   display: flex;
@@ -262,12 +386,13 @@ img { max-width: 100%; display: block; }
   width: 0;
   height: 2px;
   background: var(--grad);
+  box-shadow: 0 0 8px var(--violet);
   transition: width 0.25s;
 }
 .nav-links a:not(.btn):hover::after,
 .nav-links a.active::after { width: 100%; }
 
-/* Botão hambúrguer: escondido no desktop (ver seção 15) */
+/* Botão hambúrguer: escondido no desktop (ver seção 16) */
 .menu-toggle {
   display: none;
   flex-direction: column;
@@ -290,12 +415,12 @@ img { max-width: 100%; display: block; }
 
 
 /* =============================================================================
-   6. HERO
+   7. HERO
    ============================================================================= */
 .hero {
   position: relative;
   display: grid;
-  grid-template-columns: 1.3fr 1fr; /* texto à esquerda, foto à direita */
+  grid-template-columns: 1.25fr 1fr; /* texto à esquerda, foto à direita */
   align-items: center;
   gap: 40px;
   max-width: var(--max);
@@ -304,16 +429,46 @@ img { max-width: 100%; display: block; }
   padding: 120px var(--gutter) 60px;
 }
 
-.hero-hello { margin-bottom: 8px; color: var(--accent-2); }
+/* Selo "disponível" com bolinha verde pulsando */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.08);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  animation: pulse 2s infinite;
+}
 
+.hero-hello { margin-bottom: 8px; color: var(--cyan); }
+
+/* Nome com gradiente "brilhando" em movimento contínuo */
 .hero-name {
-  font-size: clamp(2.4rem, 5.5vw, 4rem); /* tamanho fluido entre mín. e máx. */
+  font-size: clamp(2.4rem, 5.5vw, 4rem);
   font-weight: 800;
   line-height: 1.1;
-  background: linear-gradient(180deg, #fff, #a9adc4);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere; /* quebra até "palavras" embaralhadas, sem vazar */
+  background: linear-gradient(90deg, #fff 0%, var(--violet-soft) 25%, var(--cyan-soft) 50%, var(--pink-soft) 75%, #fff 100%);
+  background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+/* Junta as duas animações (entrada + brilho) no mesmo elemento */
+.hero-name.intro {
+  animation: rise 1s var(--ease-out) both, shimmer 6s linear infinite;
+  animation-delay: calc(900ms + var(--i, 0) * 110ms), 0s;
 }
 
 .hero-role {
@@ -325,8 +480,8 @@ img { max-width: 100%; display: block; }
 
 /* Cursor piscando do efeito de digitação */
 .cursor {
-  color: var(--accent-2);
-  -webkit-text-fill-color: var(--accent-2);
+  color: var(--cyan);
+  -webkit-text-fill-color: var(--cyan);
   animation: blink 1s step-end infinite;
 }
 
@@ -344,21 +499,30 @@ img { max-width: 100%; display: block; }
   margin-bottom: 32px;
 }
 
-/* ----- Foto com moldura em formato orgânico ----- */
+/* ----- Foto ----- */
 .hero-visual {
   position: relative;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  place-items: center;
 }
 
-.avatar {
+.avatar-wrap {
+  position: relative;
   width: min(320px, 70vw);
   aspect-ratio: 1;
-  padding: 4px; /* espessura da borda em gradiente */
+}
+
+/* Moldura orgânica com borda em gradiente cônico que gira */
+.avatar {
+  position: relative;
+  z-index: 1; /* entre a órbita de trás (0) e a da frente (2) */
+  width: 100%;
+  height: 100%;
+  padding: 4px; /* espessura da borda */
   border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
-  background: var(--grad);
-  box-shadow: 0 30px 80px -20px rgba(124, 92, 255, 0.5);
-  animation: morph 10s ease-in-out infinite;
+  background: conic-gradient(from var(--angle), var(--violet), var(--cyan), var(--pink), var(--violet));
+  box-shadow: 0 0 60px -10px rgba(139, 92, 246, 0.7), 0 0 120px -20px rgba(56, 189, 248, 0.4);
+  animation: morph 10s ease-in-out infinite, spin-angle 6s linear infinite;
 }
 
 .avatar-inner {
@@ -368,7 +532,7 @@ img { max-width: 100%; display: block; }
   height: 100%;
   overflow: hidden;
   border-radius: inherit; /* acompanha o formato animado da moldura */
-  background: var(--bg-2);
+  background: #0c0e22;
   font-size: 5rem;
   font-weight: 800;
 }
@@ -379,23 +543,81 @@ img { max-width: 100%; display: block; }
   object-position: 50% 25%; /* enquadra o rosto */
 }
 
+/* ----- Órbitas em 3D (render.js → renderOrbits) -----
+   Truque de profundidade: as órbitas existem duas vezes. A de trás aparece
+   inteira atrás da foto; a da frente é cortada (clip-path) e só mostra a
+   metade de baixo, por cima da foto. Resultado: os planetas parecem passar
+   por trás e depois pela frente. */
+.orbits {
+  position: absolute;
+  inset: -20%;
+  rotate: -16deg;           /* inclinação do "plano orbital" */
+  perspective: 1400px;
+  pointer-events: none;
+}
+.orbits-back { z-index: 0; }
+.orbits-front {
+  z-index: 2;
+  clip-path: inset(50% 0 0 0); /* só a metade de baixo */
+}
+
+/* Deita o plano: círculos viram elipses vistas em perspectiva */
+.orbit-plane {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(74deg);
+  transform-style: preserve-3d;
+}
+
+/* Cada anel gira e carrega seu planeta junto */
+.ring {
+  position: absolute;
+  inset: var(--inset);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.25), inset 0 0 24px rgba(56, 189, 248, 0.12);
+  transform-style: preserve-3d;
+  animation: orbit var(--dur) linear infinite;
+  animation-direction: var(--dir);
+}
+.ring:nth-child(2) { border-style: dashed; border-color: rgba(125, 211, 252, 0.35); }
+.ring:nth-child(3) { border-color: rgba(249, 168, 212, 0.22); }
+
+/* O planeta gira ao contrário do anel e "desdeita" (rotateX negativo):
+   assim continua sempre redondo e de frente para quem olha. */
+.planet {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff, var(--c1) 35%, var(--c2) 85%);
+  box-shadow: 0 0 14px var(--c1), 0 0 32px var(--c1);
+  animation: counter-orbit var(--dur) linear infinite;
+  animation-direction: var(--dir);
+}
+
 /* Cartão de "código" flutuando sobre a foto */
 .code-card {
   position: absolute;
-  bottom: -20px;
-  left: -10px;
+  bottom: -30px;
+  left: -20px;
+  z-index: 3;
   padding: 16px 20px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: rgba(21, 24, 35, 0.9);
+  background: rgba(12, 14, 34, 0.85);
   backdrop-filter: blur(8px);
   color: var(--muted);
   font-size: 0.8rem;
+  box-shadow: var(--glow);
   animation: float 5s ease-in-out infinite;
 }
 /* Cores de "syntax highlight" */
-.c-key { color: #c792ea; }
-.c-str { color: #c3e88d; }
+.c-key { color: var(--violet-soft); }
+.c-str { color: #a7f3d0; }
 
 /* Indicador de "role para baixo" (mouse animado) */
 .scroll-down {
@@ -404,7 +626,7 @@ img { max-width: 100%; display: block; }
   left: 50%;
   width: 26px;
   height: 42px;
-  border: 2px solid var(--border);
+  border: 2px solid var(--border-strong);
   border-radius: 20px;
   transform: translateX(-50%);
 }
@@ -416,21 +638,22 @@ img { max-width: 100%; display: block; }
   height: 8px;
   margin-left: -2px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
   animation: scroll-hint 1.8s infinite;
 }
 
 
 /* =============================================================================
-   7. SEÇÕES: ESTRUTURA COMUM
+   8. SEÇÕES: ESTRUTURA COMUM
    ============================================================================= */
 .section {
   max-width: var(--max);
   margin: 0 auto;
-  padding: 100px var(--gutter);
+  padding: 110px var(--gutter);
 }
 
-/* Título com número ("01.") e linha decorativa à direita */
+/* Título com número ("01.") e linha de luz à direita */
 .section-title {
   display: flex;
   align-items: center;
@@ -438,9 +661,9 @@ img { max-width: 100%; display: block; }
   margin-bottom: 50px;
   font-size: clamp(1.8rem, 4vw, 2.4rem);
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .section-title .mono {
-  color: var(--accent);
   font-size: 0.7em;
   font-weight: 500;
 }
@@ -449,7 +672,7 @@ img { max-width: 100%; display: block; }
   flex: 1;
   max-width: 300px;
   height: 1px;
-  background: var(--border);
+  background: linear-gradient(90deg, var(--border-strong), transparent);
 }
 
 /* Variante centralizada, sem linha (usada no Contato) */
@@ -458,7 +681,7 @@ img { max-width: 100%; display: block; }
 
 
 /* =============================================================================
-   8. SOBRE
+   9. SOBRE
    ============================================================================= */
 .about {
   display: grid;
@@ -472,28 +695,24 @@ img { max-width: 100%; display: block; }
   font-size: 1.05rem;
 }
 
-/* Cards de números */
+/* Cards de números (com tilt e contagem animada) */
 .stats { display: grid; gap: 16px; }
 .stat {
   display: flex;
   align-items: center;
   gap: 18px;
   padding: 22px 26px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  transition: border-color 0.2s, transform 0.2s;
 }
-.stat:hover {
-  border-color: var(--accent);
-  transform: translateX(6px);
+.stat strong {
+  min-width: 2.2ch; /* largura fixa: o texto não "dança" durante a contagem */
+  font-size: 2.2rem;
+  font-variant-numeric: tabular-nums;
 }
-.stat strong { font-size: 2rem; }
 .stat span { color: var(--muted); }
 
 
 /* =============================================================================
-   9. SKILLS
+   10. SKILLS
    ============================================================================= */
 /* auto-fit: o grid decide quantas colunas cabem (responsivo sem media query) */
 .skills-grid {
@@ -502,17 +721,7 @@ img { max-width: 100%; display: block; }
   gap: 20px;
 }
 
-.skill-card {
-  padding: 26px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  transition: border-color 0.25s, transform 0.25s;
-}
-.skill-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-4px);
-}
+.skill-card { padding: 26px; }
 .skill-card h3 {
   display: flex;
   align-items: center;
@@ -520,18 +729,19 @@ img { max-width: 100%; display: block; }
   margin-bottom: 16px;
   font-size: 1.1rem;
 }
-/* Bolinha colorida antes do título */
+/* Estrelinha brilhante antes do título */
 .skill-card h3::before {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--grad);
+  background: #fff;
+  box-shadow: 0 0 10px 2px var(--violet), 0 0 4px 1px var(--cyan);
 }
 
 
 /* =============================================================================
-   10. PROJETOS
+   11. PROJETOS
    ============================================================================= */
 
 /* ----- Botões de filtro ----- */
@@ -545,17 +755,18 @@ img { max-width: 100%; display: block; }
   padding: 7px 16px;
   border: 1px solid var(--border);
   border-radius: 30px;
-  background: transparent;
+  background: var(--surface);
   color: var(--muted);
   font: 0.85rem var(--font-sans);
   cursor: pointer;
   transition: 0.2s;
 }
-.filter:hover { color: var(--text); }
+.filter:hover { color: var(--text); border-color: var(--border-strong); }
 .filter.active {
   border-color: transparent;
   background: var(--grad);
   color: #fff;
+  box-shadow: 0 0 20px -4px var(--violet);
 }
 
 /* ----- Grid e cards ----- */
@@ -569,44 +780,87 @@ img { max-width: 100%; display: block; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
-}
-.project:hover {
-  transform: translateY(-6px);
-  border-color: var(--accent);
-  box-shadow: 0 20px 50px -20px rgba(124, 92, 255, 0.4);
 }
 /* Card escondido pelo filtro */
 .project.hidden { display: none; }
 
-/* Capa do projeto (print ou gradiente) em proporção 16:9 */
+/* Capa: print do projeto em 16:9 */
 .project-img {
-  display: grid;
-  place-items: center;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
 }
 .project-img img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s;
+  transition: transform 0.6s var(--ease-out);
 }
-.project:hover .project-img img { transform: scale(1.06); } /* zoom no hover */
+.project:hover .project-img img { transform: scale(1.06); }
 
-.project-placeholder {
+/* ----- Capa-planeta (quando o projeto não tem print) -----
+   --h é o matiz do planeta, definido pelo render.js para cada projeto.
+   As estrelas são pontinhos feitos com radial-gradient em mosaico. */
+.project-cover {
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  color: rgba(255, 255, 255, 0.85);
-  font: 2.2rem var(--font-mono);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 75% 25%, hsl(var(--h) 80% 55% / 0.35), transparent 55%),
+    radial-gradient(circle at 15% 85%, hsl(calc(var(--h) + 40) 80% 50% / 0.25), transparent 50%),
+    radial-gradient(1px 1px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 90px 80px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 140px 20px, #fff, transparent),
+    radial-gradient(1px 1px at 50px 110px, rgba(255, 255, 255, 0.6), transparent),
+    #05061a;
+  background-size: 100% 100%, 100% 100%, 170px 130px, 170px 130px, 170px 130px, 170px 130px;
 }
 
+/* Planeta: luz vindo de cima à esquerda e sombra no lado oposto */
+.cover-planet {
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 30%,
+    hsl(var(--h) 95% 82%),
+    hsl(var(--h) 75% 52%) 38%,
+    hsl(var(--h) 70% 18%) 78%,
+    hsl(var(--h) 60% 8%)
+  );
+  box-shadow: 0 0 50px hsl(var(--h) 85% 60% / 0.45), inset -10px -14px 28px rgba(0, 0, 0, 0.55);
+  transition: scale 0.6s var(--ease-out);
+}
+
+/* Anel achatado. A borda de cima é transparente para parecer que essa
+   parte passa por trás do planeta. */
+.cover-ring {
+  position: absolute;
+  width: 54%;
+  aspect-ratio: 1;
+  border: 2px solid hsl(var(--h) 90% 80% / 0.55);
+  border-top-color: transparent;
+  border-radius: 50%;
+  scale: 1 0.26;   /* achata o círculo numa elipse */
+  rotate: -18deg;  /* inclina o anel */
+  transition: rotate 0.6s var(--ease-out);
+}
+
+.cover-index {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  color: rgba(255, 255, 255, 0.45);
+  font: 0.75rem var(--font-mono);
+}
+
+.project:hover .cover-planet { scale: 1.1; }
+.project:hover .cover-ring { rotate: -8deg; }
+
+/* ----- Corpo do card ----- */
 /* flex: 1 faz todos os cards terem a mesma altura no grid */
 .project-body {
   display: flex;
@@ -632,19 +886,19 @@ img { max-width: 100%; display: block; }
   font-size: 0.88rem;
   transition: color 0.2s;
 }
-.project-links a:hover { color: var(--accent-2); }
+.project-links a:hover { color: var(--cyan); }
 .project-links svg { width: 16px; height: 16px; fill: currentColor; }
 
 
 /* =============================================================================
-   11. EXPERIÊNCIA (TIMELINE)
+   12. EXPERIÊNCIA (TIMELINE)
    ============================================================================= */
 .timeline {
   position: relative;
   padding-left: 30px;
   list-style: none;
 }
-/* Linha vertical em degradê */
+/* "Feixe de luz" vertical */
 .timeline::before {
   content: "";
   position: absolute;
@@ -652,34 +906,35 @@ img { max-width: 100%; display: block; }
   bottom: 6px;
   left: 6px;
   width: 2px;
-  background: linear-gradient(var(--accent), var(--accent-2), transparent);
+  background: linear-gradient(var(--violet), var(--cyan), transparent);
+  box-shadow: 0 0 10px var(--violet);
 }
 .timeline li { position: relative; margin-bottom: 36px; }
-/* Bolinha de cada item sobre a linha */
+/* Cada item é uma estrela piscando sobre o feixe */
 .timeline li::before {
   content: "";
   position: absolute;
-  top: 6px;
-  left: -30px;
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--accent);
+  top: 7px;
+  left: -28px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: var(--bg);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.3), 0 0 14px 3px rgba(167, 139, 250, 0.9);
+  animation: twinkle 2.4s ease-in-out infinite alternate;
 }
 
-.tl-period { color: var(--accent-2); font: 0.82rem var(--font-mono); }
+.tl-period { color: var(--cyan); font: 0.82rem var(--font-mono); }
 .tl-card {
   margin-top: 8px;
   padding: 20px 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
+  transition: border-color 0.3s, box-shadow 0.3s;
 }
+.tl-card:hover { border-color: var(--border-strong); box-shadow: var(--glow); }
 .tl-card h3 { font-size: 1.1rem; }
 .tl-card h4 {
   margin-bottom: 8px;
-  color: var(--accent);
+  color: var(--violet-soft);
   font-size: 0.95rem;
   font-weight: 500;
 }
@@ -687,7 +942,7 @@ img { max-width: 100%; display: block; }
 
 
 /* =============================================================================
-   12. CONTATO
+   13. CONTATO
    ============================================================================= */
 .contact { max-width: 720px; text-align: center; }
 .contact-text {
@@ -709,37 +964,80 @@ img { max-width: 100%; display: block; }
   width: 100%;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
+  border-radius: 12px;
+  background: var(--surface-strong);
   color: var(--text);
   font: 0.95rem var(--font-sans);
   resize: vertical;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .contact-form input:focus,
 .contact-form textarea:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2), 0 0 24px -6px var(--violet);
 }
 .contact-form .btn { justify-self: center; margin-top: 6px; }
 
 .contact-alt { margin-top: 26px; color: var(--muted); }
-.contact-alt a { color: var(--accent-2); }
+.contact-alt a { color: var(--cyan); }
 .contact-alt a:hover { text-decoration: underline; }
 
 
 /* =============================================================================
-   13. RODAPÉ E BOTÃO "TOPO"
+   14. RODAPÉ E BOTÃO "TOPO"
    ============================================================================= */
+
+/* O rodapé fica "em cima" de um planeta gigante surgindo no horizonte. */
 .footer {
+  position: relative;
+  isolation: isolate; /* mantém os z-index negativos dentro do rodapé */
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 18px;
-  padding: 40px var(--gutter);
-  border-top: 1px solid var(--border);
+  overflow: hidden;
+  padding: 190px var(--gutter) 40px;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+/* Superfície do planeta: um círculo enorme com só o topo visível,
+   com a borda iluminada (atmosfera) em roxo e ciano. */
+.footer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 120px;
+  left: 50%;
+  width: max(2400px, 230vw);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 0%, #221c55 0%, #0c0b28 6%, #04050f 20%);
+  box-shadow:
+    0 -12px 60px rgba(139, 92, 246, 0.45),
+    0 -2px 14px rgba(125, 211, 252, 0.65),
+    inset 0 10px 34px rgba(125, 211, 252, 0.35);
+}
+
+/* Brilho da atmosfera acima do horizonte */
+.footer::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  top: 40px;
+  left: 50%;
+  width: 120%;
+  height: 200px;
+  translate: -50% 0;
+  background: radial-gradient(ellipse at 50% 100%, rgba(139, 92, 246, 0.35), transparent 70%);
+  filter: blur(20px);
+}
+
+.easter-egg {
+  font-size: 0.75rem;
+  opacity: 0.55;
 }
 
 .to-top {
@@ -755,6 +1053,7 @@ img { max-width: 100%; display: block; }
   color: #fff;
   font-size: 1.2rem;
   cursor: pointer;
+  box-shadow: 0 0 20px -4px var(--violet);
   /* Escondido até rolar a página (classe .show via effects.js) */
   opacity: 0;
   pointer-events: none;
@@ -769,44 +1068,69 @@ img { max-width: 100%; display: block; }
 
 
 /* =============================================================================
-   14. ANIMAÇÕES
+   15. ANIMAÇÕES (KEYFRAMES)
    ============================================================================= */
 
-/* Elementos .reveal começam invisíveis e entram ao aparecer na tela */
-.reveal {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
+/* Entrada: sobe, aparece e desfoca → foca */
+@keyframes rise {
+  from { opacity: 0; translate: 0 28px; filter: blur(8px); }
 }
-.reveal.visible { opacity: 1; transform: none; }
 
-@keyframes blink { 50% { opacity: 0; } }
+/* Navbar descendo do topo */
+@keyframes drop {
+  from { opacity: 0; translate: 0 -100%; }
+}
 
+/* Gradiente do nome correndo (desloca exatamente um "ladrilho": loop perfeito) */
+@keyframes shimmer {
+  to { background-position: 200% center; }
+}
+
+/* Borda giratória da foto */
+@keyframes spin-angle {
+  to { --angle: 360deg; }
+}
+
+/* Moldura orgânica mudando de forma */
 @keyframes morph {
   0%, 100% { border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; }
   50%      { border-radius: 60% 40% 30% 70% / 60% 50% 50% 40%; }
 }
 
+/* Órbitas: anel gira e planeta contra-gira (mantendo-se de frente) */
+@keyframes orbit {
+  from { transform: rotateZ(0deg); }
+  to   { transform: rotateZ(360deg); }
+}
+@keyframes counter-orbit {
+  from { transform: rotateZ(0deg) rotateX(-74deg); }
+  to   { transform: rotateZ(-360deg) rotateX(-74deg); }
+}
+
 @keyframes float { 50% { transform: translateY(-12px); } }
+
+@keyframes blink { 50% { opacity: 0; } }
 
 @keyframes scroll-hint { to { transform: translateY(14px); opacity: 0; } }
 
-/* Respeita quem pediu ao sistema para reduzir movimento (acessibilidade) */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  html { scroll-behavior: auto; }
-  .reveal { opacity: 1; transform: none; }
+/* Onda verde saindo da bolinha do selo */
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+  70%  { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+/* Estrelas da timeline piscando */
+@keyframes twinkle {
+  to { opacity: 0.5; scale: 0.8; }
 }
 
 
 /* =============================================================================
-   15. RESPONSIVO (tablets e celulares)
+   16. RESPONSIVO E MOVIMENTO REDUZIDO
    ============================================================================= */
+
+/* Tablets e celulares */
 @media (max-width: 860px) {
   /* Menu vira gaveta lateral acionada pelo hambúrguer */
   .menu-toggle { display: flex; }
@@ -819,7 +1143,7 @@ img { max-width: 100%; display: block; }
     width: 75%;
     max-width: 320px;
     border-left: 1px solid var(--border);
-    background: var(--bg-2);
+    background: rgba(8, 9, 24, 0.96);
     transform: translateX(100%); /* fora da tela até abrir */
     transition: transform 0.35s ease;
   }
@@ -827,12 +1151,15 @@ img { max-width: 100%; display: block; }
 
   /* Hero em uma coluna, com a foto em cima */
   .hero {
-    grid-template-columns: 1fr;
-    padding-top: 110px;
+    /* minmax(0, 1fr): a coluna nunca passa da largura da tela, mesmo com
+       palavras longas (ou embaralhadas pelo efeito de decodificação) */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 70px;
+    padding-top: 130px;
     text-align: center;
   }
   .hero-visual { order: -1; }
-  .avatar { width: min(220px, 60vw); }
+  .avatar-wrap { width: min(220px, 58vw); }
   .avatar-inner { font-size: 3.5rem; }
   .hero-summary { margin-inline: auto; }
   .hero-actions,
@@ -843,4 +1170,18 @@ img { max-width: 100%; display: block; }
   /* Demais seções empilhadas */
   .about { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
+  .footer { padding-top: 150px; }
+  .footer::before { top: 90px; }
+}
+
+/* Respeita quem pediu ao sistema para reduzir movimento (acessibilidade) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; translate: none; }
 }
